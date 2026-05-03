@@ -1,0 +1,51 @@
+services:
+  baza:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: ja
+      POSTGRES_DB: mojabaza
+      POSTGRES_PASSWORD: mojehaslo
+    volumes:
+      - dane_bazy:/var/lib/postgresql/data
+    networks:
+      - baza-net
+  panel:
+    image: adminer
+    networks:
+      - baza-net
+    ports:
+      - 8081:8080
+
+  my_app:
+    build: ./django_app
+    volumes:
+      - ./django_app:/app
+    command: sh -c "python manage.py migrate && gunicorn --bind 0.0.0.0:8000 my_django_project.wsgi:application"
+    environment:
+      - DATABASE_NAME=mojabaza
+      - DATABASE_USER=ja
+      - DATABASE_PASSWORD=mojehaslo
+      - DATABASE_HOST=baza
+    networks:
+      - baza-net
+      - app-net
+    depends_on:
+      - baza
+
+  gateway:
+    image: nginx:latest
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - "8080:8080"
+    networks:
+      - app-net
+    depends_on:
+      - my_app
+
+networks:
+  baza-net:
+  app-net:
+
+volumes:
+  dane_bazy:
